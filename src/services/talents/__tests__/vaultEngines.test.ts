@@ -26,6 +26,7 @@ describe('vault talent engines', () => {
       },
       indexStore: memoryIndexStore(),
       vaultKey: '',
+      generation: 0,
       onLapsed: () => {},
     });
   });
