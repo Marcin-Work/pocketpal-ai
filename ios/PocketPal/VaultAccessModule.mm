@@ -50,19 +50,54 @@ static BOOL IsSymlink(NSString *path) {
   return isLink.boolValue;
 }
 
+// Decode the whole buffer when it is valid UTF-8, including a note that
+// ends on a multibyte character. Only a read that stopped mid-character
+// drops the unfinished tail (at most 3 bytes).
 static NSString *UTF8Prefix(NSData *data) {
-  const uint8_t *bytes = data.bytes;
-  NSUInteger length = data.length;
-  while (length > 0 && (bytes[length - 1] & 0xC0) == 0x80) {
-    length--;
+  if (data == nil || data.length == 0) {
+    return @"";
   }
-  if (length > 0 && (bytes[length - 1] & 0x80) != 0) {
-    uint8_t lead = bytes[length - 1];
-    if ((lead & 0xE0) == 0xC0 || (lead & 0xF0) == 0xE0 || (lead & 0xF8) == 0xF0) {
-      length--;
+  NSString *whole = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+  if (whole != nil) {
+    return whole;
+  }
+  NSUInteger maxDrop = MIN((NSUInteger)3, data.length);
+  for (NSUInteger drop = 1; drop <= maxDrop; drop++) {
+    NSData *prefix = [data subdataWithRange:NSMakeRange(0, data.length - drop)];
+    NSString *text = [[NSString alloc] initWithData:prefix encoding:NSUTF8StringEncoding];
+    if (text != nil) {
+      return text;
     }
   }
-  return [[NSString alloc] initWithBytes:bytes length:length encoding:NSUTF8StringEncoding];
+  return nil;
+}
+
+// Walk the path as the caller spelled it. A symlink in any component,
+// including a directory above the file, is rejected. Standardizing the
+// whole path first would follow that link and hide it.
+static BOOL HasSymlinkComponent(NSString *root, NSString *candidate) {
+  if (root.length == 0 || candidate.length == 0) {
+    return YES;
+  }
+  NSString *rootN = [root hasSuffix:@"/"] ? [root substringToIndex:root.length - 1] : root;
+  if ([candidate isEqualToString:rootN]) {
+    return NO;
+  }
+  NSString *prefix = [rootN stringByAppendingString:@"/"];
+  if (![candidate hasPrefix:prefix]) {
+    return YES;
+  }
+  NSString *current = rootN;
+  for (NSString *part in [[candidate substringFromIndex:prefix.length] pathComponents]) {
+    if (part.length == 0 || [part isEqualToString:@"/"]) {
+      continue;
+    }
+    current = [current stringByAppendingPathComponent:part];
+    if (IsSymlink(current)) {
+      return YES;
+    }
+  }
+  return NO;
 }
 
 @interface VaultAccessModule : NSObject <RCTBridgeModule, UIDocumentPickerDelegate>
@@ -234,7 +269,7 @@ RCT_EXPORT_METHOD(listDir:(NSString *)path
     reject(@"lapsed", @"The vault folder is not open.", nil);
     return;
   }
-  if (!IsInsideRoot(root, path) || IsSymlink(path)) {
+  if (HasSymlinkComponent(root, path) || !IsInsideRoot(root, path)) {
     reject(@"escape", @"That path is outside the vault.", nil);
     return;
   }
@@ -297,7 +332,7 @@ RCT_EXPORT_METHOD(readFile:(NSString *)path
     reject(@"lapsed", @"The vault folder is not open.", nil);
     return;
   }
-  if (!IsInsideRoot(root, path) || IsSymlink(path)) {
+  if (HasSymlinkComponent(root, path) || !IsInsideRoot(root, path)) {
     reject(@"escape", @"That path is outside the vault.", nil);
     return;
   }

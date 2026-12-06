@@ -1,5 +1,6 @@
 import {memoryIndexStore} from '../jsonIndexStore';
 import {indexNoteText, scoreQuery, syncSearchIndex} from '../searchIndex';
+import {tokenize} from '../tokenize';
 import type {NoteStat, SearchIndex} from '../types';
 
 const file = (relativePath: string): NoteStat => ({
@@ -46,6 +47,25 @@ describe('vault search ranking', () => {
     };
     const hits = scoreQuery(index, 'checklist');
     expect(hits[0].relativePath).toBe('Projects/Launch.md');
+  });
+
+  it('keeps Cyrillic, Arabic, and Chinese words as search terms', () => {
+    expect(tokenize('проект')).toEqual(['проект']);
+    expect(tokenize('مشروع')).toEqual(['مشروع']);
+    expect(tokenize('项目')).toEqual(['项目']);
+    const index: SearchIndex = {
+      version: 1,
+      vaultKey: 'k',
+      notes: [
+        indexNoteText(file('Cyrillic.md'), '# проект\n\nЗаметки о запуске.'),
+        indexNoteText(file('Arabic.md'), '# عنوان\n\nهذا مشروع صغير.'),
+        indexNoteText(file('Han.md'), '# 项目\n\n这是笔记。'),
+        indexNoteText(file('English.md'), '# Other\n\nNothing here.'),
+      ],
+    };
+    expect(scoreQuery(index, 'проект')[0].relativePath).toBe('Cyrillic.md');
+    expect(scoreQuery(index, 'مشروع')[0].relativePath).toBe('Arabic.md');
+    expect(scoreQuery(index, '项目')[0].relativePath).toBe('Han.md');
   });
 
   it('finds a frontmatter value and ignores stopwords', () => {

@@ -4,7 +4,12 @@ import path from 'path';
 
 import {READ_NOTE_MAX_CHARS} from '../limits';
 import {memoryIndexStore} from '../jsonIndexStore';
-import {getVaultSession, setVaultSession} from '../vaultSession';
+import {
+  enqueueIndexOp,
+  getVaultSession,
+  setVaultSession,
+} from '../vaultSession';
+import type {VaultDirEntry, VaultRead} from '../types';
 import {runListNotes, runReadNote, runSearchVault} from '../vaultTools';
 import {createNodeVaultPort} from './nodeVaultPort';
 
@@ -13,9 +18,10 @@ const FIXTURE = path.resolve(__dirname, '..', '__fixtures__', 'sample-vault');
 const useVault = (root: string) => {
   setVaultSession({
     root,
-    port: createNodeVaultPort(),
+    port: createNodeVaultPort(root),
     indexStore: memoryIndexStore(),
     vaultKey: 'fixture',
+    generation: 0,
     onLapsed: () => {},
   });
 };
@@ -140,6 +146,13 @@ describe('vault tools on the fixture vault', () => {
     await fs.promises.writeFile(outside, 'OUTSIDE SECRET should never be read');
     await fs.promises.symlink(outside, path.join(tmp, 'leak.md'));
     await fs.promises.symlink(os.tmpdir(), path.join(tmp, 'linked-out'));
+    const hidden = path.join(tmp, 'hidden-real');
+    await fs.promises.mkdir(hidden);
+    await fs.promises.writeFile(
+      path.join(hidden, 'Secret.md'),
+      'TRASH SECRET should never be read',
+    );
+    await fs.promises.symlink(hidden, path.join(tmp, 'alias'));
     useVault(tmp);
     try {
       const listed = await runListNotes({});
@@ -152,6 +165,12 @@ describe('vault tools on the fixture vault', () => {
       const read = await runReadNote({path: 'leak.md'});
       expect(read.ok).toBe(false);
       expect(read.summary).not.toContain('OUTSIDE SECRET');
+      const throughLink = await runReadNote({path: 'alias/Secret.md'});
+      expect(throughLink.ok).toBe(false);
+      expect(throughLink.summary).not.toContain('TRASH SECRET');
+      const listedAlias = await runListNotes({folder: 'alias'});
+      expect(listedAlias.ok).toBe(false);
+      expect(listedAlias.summary).not.toContain('TRASH SECRET');
       expect(getVaultSession().root).toBe(tmp);
     } finally {
       await fs.promises.rm(tmp, {recursive: true, force: true});
@@ -163,11 +182,92 @@ describe('vault tools on the fixture vault', () => {
     setVaultSession({
       ...getVaultSession(),
       root: null,
+      generation: 1,
     });
     const result = await runListNotes({});
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.summary).toContain('Settings');
     }
+  });
+
+  it('stops a search when the caller aborts', async () => {
+    const controller = new AbortController();
+    let reads = 0;
+    const entries: VaultDirEntry[] = ['One.md', 'Two.md', 'Three.md'].map(
+      name => ({
+        name,
+        isDirectory: false,
+        isSymlink: false,
+        size: 12,
+        mtimeMs: 1,
+      }),
+    );
+    setVaultSession({
+      root: FIXTURE,
+      generation: 0,
+      vaultKey: 'fixture',
+      indexStore: memoryIndexStore(),
+      onLapsed: () => {},
+      port: {
+        async list(): Promise<VaultDirEntry[]> {
+          return entries;
+        },
+        async readText(): Promise<VaultRead> {
+          reads += 1;
+          controller.abort();
+          return {text: 'rocket launch', size: 13, truncated: false};
+        },
+      },
+    });
+    const result = await runSearchVault({query: 'rocket'}, controller.signal);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.summary).toContain('cancelled');
+    }
+    expect(reads).toBe(1);
+  });
+
+  it('does not write the index after the vault is disconnected mid-search', async () => {
+    let release: () => void = () => {};
+    let entered: () => void = () => {};
+    const gate = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    const loading = new Promise<void>(resolve => {
+      entered = resolve;
+    });
+    const saved: string[] = [];
+    setVaultSession({
+      root: FIXTURE,
+      generation: 1,
+      vaultKey: 'fixture',
+      onLapsed: () => {},
+      port: createNodeVaultPort(FIXTURE),
+      indexStore: {
+        async load() {
+          entered();
+          await gate;
+          return {version: 1, vaultKey: 'fixture', notes: []};
+        },
+        async save(index) {
+          saved.push(index.vaultKey);
+        },
+        async clear() {},
+      },
+    });
+    const pending = runSearchVault({query: 'rocket'});
+    await loading;
+    setVaultSession({
+      ...getVaultSession(),
+      root: null,
+      generation: 2,
+      vaultKey: '',
+    });
+    await enqueueIndexOp(async () => {});
+    release();
+    const result = await pending;
+    expect(result.ok).toBe(false);
+    expect(saved).toEqual([]);
   });
 });

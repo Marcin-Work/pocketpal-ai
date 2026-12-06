@@ -11,7 +11,7 @@ import {fenceNote} from './noteFence';
 import {isListedName, isMarkdownFile, joinVaultPath} from './paths';
 import {scoreQuery, syncSearchIndex} from './searchIndex';
 import {snippetAround} from './snippet';
-import {getVaultSession} from './vaultSession';
+import {enqueueIndexOp, getVaultSession} from './vaultSession';
 import {VaultIoError} from './types';
 import type {NoteStat, VaultDirEntry} from './types';
 
@@ -47,7 +47,23 @@ const clampLimit = (value: unknown): number => {
   return Math.max(1, Math.min(SEARCH_MAX_LIMIT, Math.floor(value)));
 };
 
+class VaultCancelledError extends Error {
+  constructor() {
+    super('cancelled');
+    this.name = 'VaultCancelledError';
+  }
+}
+
+const ensureCurrent = (signal?: AbortSignal): void => {
+  if (signal?.aborted) {
+    throw new VaultCancelledError();
+  }
+};
+
 const mapIo = (tool: string, error: unknown): ToolFailure => {
+  if (error instanceof VaultCancelledError) {
+    return fail(tool, 'cancelled');
+  }
   if (error instanceof VaultIoError) {
     if (error.code === 'lapsed') {
       getVaultSession().onLapsed();
@@ -74,13 +90,18 @@ interface Walked {
   walkLimited: boolean;
 }
 
-const walkNotes = async (root: string, startAbs: string): Promise<Walked> => {
+const walkNotes = async (
+  root: string,
+  startAbs: string,
+  signal?: AbortSignal,
+): Promise<Walked> => {
   const {port} = getVaultSession();
   const prefix = `${root}/`;
   const files: NoteStat[] = [];
   const stack = [startAbs];
   let walkLimited = false;
   while (stack.length > 0) {
+    ensureCurrent(signal);
     const dir = stack.pop() as string;
     const entries = await port.list(dir);
     for (const entry of entries) {
@@ -126,6 +147,7 @@ const requireRoot = (tool: string): string | ToolFailure => {
 
 export async function runListNotes(
   args: Record<string, unknown>,
+  signal?: AbortSignal,
 ): Promise<ToolOutcome> {
   const tool = 'list_notes';
   const root = requireRoot(tool);
@@ -147,7 +169,8 @@ export async function runListNotes(
     );
   }
   try {
-    const walked = await walkNotes(root, start);
+    ensureCurrent(signal);
+    const walked = await walkNotes(root, start, signal);
     const filter = (asString(args.filter) ?? '').trim().toLowerCase();
     const matched = filter
       ? walked.files.filter(file =>
@@ -187,6 +210,7 @@ const truncateChars = (
 
 export async function runReadNote(
   args: Record<string, unknown>,
+  signal?: AbortSignal,
 ): Promise<ToolOutcome> {
   const tool = 'read_note';
   const root = requireRoot(tool);
@@ -209,6 +233,7 @@ export async function runReadNote(
     return fail(tool, 'Only markdown notes can be read.');
   }
   try {
+    ensureCurrent(signal);
     const read = await getVaultSession().port.readText(
       abs,
       readByteCap(READ_NOTE_MAX_CHARS),
@@ -229,6 +254,7 @@ export async function runReadNote(
 
 export async function runSearchVault(
   args: Record<string, unknown>,
+  signal?: AbortSignal,
 ): Promise<ToolOutcome> {
   const tool = 'search_vault';
   const root = requireRoot(tool);
@@ -244,26 +270,59 @@ export async function runSearchVault(
   }
   const limit = clampLimit(args.limit);
   try {
-    const walked = await walkNotes(root, root);
-    const session = getVaultSession();
-    const previous = await session.indexStore.load(session.vaultKey);
+    ensureCurrent(signal);
+    const started = getVaultSession();
+    const generation = started.generation;
+    const vaultKey = started.vaultKey;
+    const walked = await walkNotes(root, root, signal);
+    ensureCurrent(signal);
+    if (
+      getVaultSession().generation !== generation ||
+      getVaultSession().root !== root
+    ) {
+      return fail(
+        tool,
+        'The vault was disconnected before the search finished.',
+      );
+    }
+    const previous = await started.indexStore.load(vaultKey);
+    ensureCurrent(signal);
+    if (getVaultSession().generation !== generation) {
+      return fail(
+        tool,
+        'The vault was disconnected before the search finished.',
+      );
+    }
     const synced = await syncSearchIndex(
       previous,
-      session.vaultKey,
+      vaultKey,
       walked.files,
       async relativePath => {
+        ensureCurrent(signal);
         const abs = joinVaultPath(root, relativePath);
         if (!abs) {
           return '';
         }
-        const read = await session.port.readText(
+        const read = await getVaultSession().port.readText(
           abs,
           readByteCap(INDEX_MAX_CHARS),
         );
         return truncateChars(read.text, INDEX_MAX_CHARS).text;
       },
     );
-    await session.indexStore.save(synced.index);
+    await enqueueIndexOp(async () => {
+      const current = getVaultSession();
+      if (current.generation !== generation || current.vaultKey !== vaultKey) {
+        return;
+      }
+      await current.indexStore.save(synced.index);
+    });
+    if (getVaultSession().generation !== generation) {
+      return fail(
+        tool,
+        'The vault was disconnected before the search finished.',
+      );
+    }
     const hits = scoreQuery(synced.index, query).slice(0, limit);
     const lines = [
       `query: ${query}`,
@@ -275,12 +334,13 @@ export async function runSearchVault(
       );
     }
     for (let i = 0; i < hits.length; i++) {
+      ensureCurrent(signal);
       const hit = hits[i];
       let snippet = '';
       const abs = joinVaultPath(root, hit.relativePath);
       if (abs) {
         try {
-          const read = await session.port.readText(
+          const read = await getVaultSession().port.readText(
             abs,
             readByteCap(READ_NOTE_MAX_CHARS),
           );

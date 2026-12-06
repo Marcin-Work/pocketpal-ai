@@ -6,7 +6,24 @@ export interface VaultSession {
   port: VaultPort;
   indexStore: IndexStore;
   vaultKey: string;
+  /**
+   * Bumped when the folder is dropped or replaced. An in-flight search
+   * captured the old value and must not write the index afterward.
+   */
+  generation: number;
   onLapsed: () => void;
+}
+
+let indexQueue: Promise<void> = Promise.resolve();
+
+/** Run index saves and clears one at a time, in the order they were asked. */
+export function enqueueIndexOp(op: () => Promise<void>): Promise<void> {
+  const run = indexQueue.then(op, op);
+  indexQueue = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
 }
 
 const unavailablePort: VaultPort = {
@@ -31,6 +48,7 @@ let session: VaultSession = {
   port: unavailablePort,
   indexStore: emptyStore,
   vaultKey: '',
+  generation: 0,
   onLapsed: () => {},
 };
 

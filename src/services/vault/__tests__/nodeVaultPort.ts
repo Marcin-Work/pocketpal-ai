@@ -4,10 +4,46 @@ import path from 'path';
 import {VaultIoError} from '../types';
 import type {VaultDirEntry, VaultPort, VaultRead} from '../types';
 
+const assertNoSymlinkComponent = async (
+  root: string,
+  absolutePath: string,
+): Promise<void> => {
+  const rootNorm = path.resolve(root);
+  const abs = path.resolve(absolutePath);
+  const prefix = rootNorm.endsWith(path.sep)
+    ? rootNorm
+    : `${rootNorm}${path.sep}`;
+  if (abs !== rootNorm && !abs.startsWith(prefix)) {
+    throw new VaultIoError('escape', 'outside');
+  }
+  const relative = abs === rootNorm ? '' : abs.slice(prefix.length);
+  let current = rootNorm;
+  for (const part of relative.split(path.sep)) {
+    if (!part || part === '.') {
+      continue;
+    }
+    current = path.join(current, part);
+    let stat: fs.Stats;
+    try {
+      stat = await fs.promises.lstat(current);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code === 'ENOENT') {
+        throw new VaultIoError('not_found', 'missing');
+      }
+      throw new VaultIoError('io', 'stat failed');
+    }
+    if (stat.isSymbolicLink()) {
+      throw new VaultIoError('escape', 'symlink');
+    }
+  }
+};
+
 /** Test double over Node's filesystem. Symlinks are visible and never followed. */
-export function createNodeVaultPort(): VaultPort {
+export function createNodeVaultPort(root: string): VaultPort {
   return {
     async list(absoluteDir: string): Promise<VaultDirEntry[]> {
+      await assertNoSymlinkComponent(root, absoluteDir);
       let names: string[];
       try {
         names = await fs.promises.readdir(absoluteDir);
@@ -34,6 +70,7 @@ export function createNodeVaultPort(): VaultPort {
       return entries;
     },
     async readText(absoluteFile: string, maxBytes: number): Promise<VaultRead> {
+      await assertNoSymlinkComponent(root, absoluteFile);
       let stat: fs.Stats;
       try {
         stat = await fs.promises.lstat(absoluteFile);

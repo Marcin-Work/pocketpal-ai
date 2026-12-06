@@ -1,6 +1,7 @@
 import type {
   SystemPromptContext,
   TalentEngine,
+  TalentExecuteContext,
   TalentResult,
   ToolDefinition,
 } from './types';
@@ -27,8 +28,11 @@ export class ListNotesEngine implements TalentEngine {
   readonly name = 'list_notes';
   readonly recommendedContextTokens = 400;
 
-  async execute(args: Record<string, unknown>): Promise<TalentResult> {
-    return toTalent(await runListNotes(args));
+  async execute(
+    args: Record<string, unknown>,
+    ctx?: TalentExecuteContext,
+  ): Promise<TalentResult> {
+    return toTalent(await runListNotes(args, ctx?.signal));
   }
 
   toToolDefinition(): ToolDefinition {
@@ -66,8 +70,11 @@ export class ReadNoteEngine implements TalentEngine {
   readonly name = 'read_note';
   readonly recommendedContextTokens = 1500;
 
-  async execute(args: Record<string, unknown>): Promise<TalentResult> {
-    return toTalent(await runReadNote(args));
+  async execute(
+    args: Record<string, unknown>,
+    ctx?: TalentExecuteContext,
+  ): Promise<TalentResult> {
+    return toTalent(await runReadNote(args, ctx?.signal));
   }
 
   toToolDefinition(): ToolDefinition {
@@ -101,8 +108,11 @@ export class SearchVaultEngine implements TalentEngine {
   readonly name = 'search_vault';
   readonly recommendedContextTokens = 800;
 
-  async execute(args: Record<string, unknown>): Promise<TalentResult> {
-    return toTalent(await runSearchVault(args));
+  async execute(
+    args: Record<string, unknown>,
+    ctx?: TalentExecuteContext,
+  ): Promise<TalentResult> {
+    return toTalent(await runSearchVault(args, ctx?.signal));
   }
 
   toToolDefinition(): ToolDefinition {

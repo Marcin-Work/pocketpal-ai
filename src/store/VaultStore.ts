@@ -5,7 +5,7 @@ import {makeAutoObservable, runInAction} from 'mobx';
 import NativeVaultAccess from '../specs/NativeVaultAccess';
 import {createNativeVaultPort} from '../services/vault/nativePort';
 import {createRnfsIndexStore} from '../services/vault/rnfsIndexStore';
-import {setVaultSession} from '../services/vault/vaultSession';
+import {enqueueIndexOp, setVaultSession} from '../services/vault/vaultSession';
 import {vaultKeyFromBookmark} from '../services/vault/vaultKey';
 import type {IndexStore} from '../services/vault/types';
 
@@ -39,18 +39,20 @@ class VaultStore {
 
   private bookmark = '';
   private rootPath = '';
+  private generation = 0;
   private readonly indexStore: IndexStore = createRnfsIndexStore();
   private readonly port = createNativeVaultPort();
 
   constructor() {
     makeAutoObservable<
       VaultStore,
-      'bookmark' | 'rootPath' | 'indexStore' | 'port'
+      'bookmark' | 'rootPath' | 'indexStore' | 'port' | 'generation'
     >(this, {
       bookmark: false,
       rootPath: false,
       indexStore: false,
       port: false,
+      generation: false,
     });
     this.publishSession();
   }
@@ -61,6 +63,7 @@ class VaultStore {
       port: this.port,
       indexStore: this.indexStore,
       vaultKey: this.bookmark ? vaultKeyFromBookmark(this.bookmark) : '',
+      generation: this.generation,
       onLapsed: () => {
         this.markLapsed();
       },
@@ -68,6 +71,7 @@ class VaultStore {
   }
 
   private markLapsed(): void {
+    this.generation += 1;
     runInAction(() => {
       this.status = 'lapsed';
       this.rootPath = '';
@@ -75,6 +79,9 @@ class VaultStore {
         'PocketPal can no longer read this folder. Pick it again.';
     });
     this.publishSession();
+    enqueueIndexOp(() => this.indexStore.clear()).catch(() => {
+      // The folder is already marked lapsed if the index file is missing.
+    });
   }
 
   async hydrate(): Promise<void> {
@@ -146,7 +153,9 @@ class VaultStore {
         : '';
       const nextKey = vaultKeyFromBookmark(picked.bookmark);
       if (previousKey && previousKey !== nextKey) {
-        await this.indexStore.clear();
+        this.generation += 1;
+        this.publishSession();
+        await enqueueIndexOp(() => this.indexStore.clear());
       }
       await AsyncStorage.setItem(VAULT_BOOKMARK_KEY, picked.bookmark);
       await AsyncStorage.setItem(VAULT_DISPLAY_NAME_KEY, picked.displayName);
@@ -181,11 +190,7 @@ class VaultStore {
       VAULT_BOOKMARK_KEY,
       VAULT_DISPLAY_NAME_KEY,
     ]);
-    try {
-      await this.indexStore.clear();
-    } catch {
-      // Disconnect still succeeds if the index file is already gone.
-    }
+    this.generation += 1;
     runInAction(() => {
       this.bookmark = '';
       this.rootPath = '';
@@ -194,6 +199,11 @@ class VaultStore {
       this.status = Platform.OS === 'ios' ? 'disconnected' : 'unsupported';
     });
     this.publishSession();
+    try {
+      await enqueueIndexOp(() => this.indexStore.clear());
+    } catch {
+      // Disconnect still succeeds if the index file is already gone.
+    }
   }
 }
 

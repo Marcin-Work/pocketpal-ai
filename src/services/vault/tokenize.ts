@@ -21,9 +21,12 @@ const STOPWORDS = new Set([
   'be',
 ]);
 
-/** Lowercase tokens. Drops one-character tokens and a small English stop list. */
+/**
+ * Lowercase tokens across scripts. Drops one-character tokens and a small
+ * English stop list. `\p{L}` keeps Cyrillic, Arabic, Han, and other letters.
+ */
 export function tokenize(text: string): string[] {
-  const parts = text.toLowerCase().split(/[^0-9a-z\u00c0-\u024f]+/i);
+  const parts = text.toLowerCase().split(/[^\p{L}\p{N}]+/u);
   const tokens: string[] = [];
   for (const part of parts) {
     if (part.length < 2 || part.length > 48) {
