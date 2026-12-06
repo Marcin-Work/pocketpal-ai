@@ -126,13 +126,16 @@ describe('PACT vocabulary audit', () => {
 
     it('returns ToolDefinition array for all registered engines', () => {
       const schemas = deriveToolSchemas();
-      expect(schemas).toHaveLength(5);
+      expect(schemas).toHaveLength(8);
       const names = schemas.map(s => s.function.name);
       expect(names).toContain('render_html');
       expect(names).toContain('calculate');
       expect(names).toContain('datetime');
       expect(names).toContain('web_search');
       expect(names).toContain('read_url');
+      expect(names).toContain('list_notes');
+      expect(names).toContain('read_note');
+      expect(names).toContain('search_vault');
     });
 
     it('works without prior registerDefaultTalents call', () => {
@@ -140,7 +143,7 @@ describe('PACT vocabulary audit', () => {
       // registerDefaultTalents internally.
       expect(talentRegistry.has('render_html')).toBe(false);
       const schemas = deriveToolSchemas();
-      expect(schemas).toHaveLength(5);
+      expect(schemas).toHaveLength(8);
       expect(talentRegistry.has('render_html')).toBe(true);
     });
   });

@@ -29,6 +29,11 @@ import {resolveHFModelForDownload} from '../utils/hfResolve';
 import {palsHubService} from '../services';
 import {registerDefaultTalents} from '../services/talents';
 import {LOOKIE_DEFAULT_MODEL} from './builtinPalModels';
+import {
+  VAULT_SEEDED_KEY,
+  createVaultPalData,
+  vaultPalMatches,
+} from '../services/vault/vaultPal';
 import {chatTemplates} from '../utils/chat';
 import {defaultCompletionParams} from '../utils/completionSettingsVersions';
 import {parsePalsHubTemplate} from '../utils/palshub-template-parser';
@@ -47,9 +52,7 @@ import {ModelOrigin} from '../utils/types';
 import type {Model} from '../utils/types';
 import {downloadPalThumbnail, deletePalThumbnail} from '../utils/imageUtils';
 
-// Track each built-in separately so future defaults can still be introduced.
-// TODO: when adding another built-in pal, extract a shared seed-once helper
-// (check key, find existing, create, set key) instead of a third copy.
+// Track each built-in separately so a deletion or rename is not undone.
 const LOOKIE_SEEDED_KEY = 'PalStore.builtin.Lookie.seeded';
 const PIP_SEEDED_KEY = 'PalStore.builtin.Pip.seeded';
 
@@ -161,6 +164,8 @@ class PalStore {
 
       // Initialize Pip pal (idempotent — see initializePipPal).
       await this.initializePipPal();
+
+      await this.initializeVaultPal();
 
       // Register talent engines (idempotent)
       registerDefaultTalents();
@@ -802,88 +807,69 @@ class PalStore {
   };
 
   /**
-   * Seed the default "Lookie" VideoPal once. After the first launch that
-   * records the seed, deletions and renames are preserved; on that launch a
-   * missing Lookie is created (installs that predate the key included).
+   * Seed a built-in pal once. After the key is recorded, deletions and
+   * renames stick. A failed create leaves the key unset so the next launch
+   * can retry. An existing record is left untouched, including any
+   * defaultModel bound later.
    */
-  private async initializeLookiePal(): Promise<void> {
+  private async seedBuiltinOnce(spec: {
+    key: string;
+    label: string;
+    matches: (pal: Pal) => boolean;
+    create: () => Omit<Pal, 'id' | 'created_at' | 'updated_at'>;
+  }): Promise<void> {
     try {
-      if ((await AsyncStorage.getItem(LOOKIE_SEEDED_KEY)) === 'true') {
+      if ((await AsyncStorage.getItem(spec.key)) === 'true') {
         return;
       }
-
-      // Check if Lookie already exists
-      const lookiePal = this.pals.find(
-        p => p.capabilities?.video === true && p.name === 'Lookie',
-      );
-
-      if (!lookiePal) {
-        console.log('Creating default Lookie pal...');
-
-        // Offline constant — no network resolve at pal init.
-        const defaultModel = LOOKIE_DEFAULT_MODEL;
-
-        // Create the Lookie pal with all the original properties
-        const palData: Omit<Pal, 'id' | 'created_at' | 'updated_at'> = {
-          type: 'local',
-          name: 'Lookie',
-          description:
-            'Real-time video analysis assistant that provides concise descriptions of your camera feed.',
-          systemPrompt:
-            'You are Lookie, an AI assistant giving real-time, concise descriptions of a video feed. Use few words. If unsure, say so clearly.',
-          isSystemPromptChanged: false,
-          useAIPrompt: false,
-          defaultModel: defaultModel, // Set the default model so users know what to download
-          parameters: {
-            captureInterval: '3000', // 3 seconds (original value) - stored as string for text input
-          },
-          parameterSchema: [
-            {
-              key: 'captureInterval',
-              type: 'text',
-              label: 'Capture Interval (ms)',
-              required: false,
-            },
-          ],
-          capabilities: {video: true},
-          color: ['#9E204F', '#F6E1EA'], // Original Lookie colors
-          source: 'local',
-        };
-
-        await this.addPal(palData);
-      } else {
-        console.log('Lookie pal already exists, skipping creation');
+      if (!this.pals.find(spec.matches)) {
+        await this.addPal(spec.create());
       }
-      await AsyncStorage.setItem(LOOKIE_SEEDED_KEY, 'true');
+      await AsyncStorage.setItem(spec.key, 'true');
     } catch (error) {
-      console.error('Error initializing Lookie pal:', error);
+      console.error(`Error initializing ${spec.label} pal:`, error);
     }
   }
 
-  /**
-   * Seed the default "Pip" recommended pal once. After the first launch that
-   * records the seed, deletions and renames are preserved; on that launch a
-   * missing Pip is created (installs that predate the key included).
-   *
-   * Idempotent: a re-entry never overwrites an existing Pip record, so a
-   * `defaultModel` bound from a prior session (e.g. by the onboarding
-   * recommended-pal picker) survives subsequent app starts.
-   */
+  private async initializeLookiePal(): Promise<void> {
+    await this.seedBuiltinOnce({
+      key: LOOKIE_SEEDED_KEY,
+      label: 'Lookie',
+      matches: pal => pal.capabilities?.video === true && pal.name === 'Lookie',
+      create: () => ({
+        type: 'local',
+        name: 'Lookie',
+        description:
+          'Real-time video analysis assistant that provides concise descriptions of your camera feed.',
+        systemPrompt:
+          'You are Lookie, an AI assistant giving real-time, concise descriptions of a video feed. Use few words. If unsure, say so clearly.',
+        isSystemPromptChanged: false,
+        useAIPrompt: false,
+        defaultModel: LOOKIE_DEFAULT_MODEL,
+        parameters: {
+          captureInterval: '3000',
+        },
+        parameterSchema: [
+          {
+            key: 'captureInterval',
+            type: 'text',
+            label: 'Capture Interval (ms)',
+            required: false,
+          },
+        ],
+        capabilities: {video: true},
+        color: ['#9E204F', '#F6E1EA'],
+        source: 'local',
+      }),
+    });
+  }
+
   private async initializePipPal(): Promise<void> {
-    try {
-      if ((await AsyncStorage.getItem(PIP_SEEDED_KEY)) === 'true') {
-        return;
-      }
-
-      const existing = this.pals.find(
-        p => p.name === 'Pip' && p.source === 'local',
-      );
-      if (existing) {
-        await AsyncStorage.setItem(PIP_SEEDED_KEY, 'true');
-        return;
-      }
-
-      const palData: Omit<Pal, 'id' | 'created_at' | 'updated_at'> = {
+    await this.seedBuiltinOnce({
+      key: PIP_SEEDED_KEY,
+      label: 'Pip',
+      matches: pal => pal.name === 'Pip' && pal.source === 'local',
+      create: () => ({
         type: 'local',
         name: 'Pip',
         description:
@@ -898,13 +884,17 @@ class PalStore {
         capabilities: {},
         color: ['#0E0D0C', '#FAFAFA'],
         source: 'local',
-      };
+      }),
+    });
+  }
 
-      await this.addPal(palData);
-      await AsyncStorage.setItem(PIP_SEEDED_KEY, 'true');
-    } catch (error) {
-      console.error('Error initializing Pip pal:', error);
-    }
+  private async initializeVaultPal(): Promise<void> {
+    await this.seedBuiltinOnce({
+      key: VAULT_SEEDED_KEY,
+      label: 'Vault',
+      matches: vaultPalMatches,
+      create: createVaultPalData,
+    });
   }
 }
 

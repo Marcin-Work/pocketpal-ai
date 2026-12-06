@@ -112,6 +112,17 @@
     "autoNavigateToChat": "Auto-Navigate to Chat",
     "autoNavigateToChatDescription": "Navigate to chat when loading starts.",
     "appSettings": "App Settings",
+    "vault": {
+      "title": "Obsidian vault",
+      "checking": "Checking vault access…",
+      "disconnectedDescription": "Choose the Obsidian vault folder on this iPhone. PocketPal reads the notes in that folder only, and stays offline.",
+      "connect": "Choose vault folder",
+      "connected": "Connected to {{name}}",
+      "pickAgain": "Pick folder again",
+      "disconnect": "Disconnect",
+      "lapsed": "PocketPal can no longer read this folder. Pick it again.",
+      "unsupported": "Choosing a vault folder is available on iPhone."
+    },
     "language": "Language",
     "languageSheetTitle": "Language",
     "languageSearchPlaceholder": "Search languages",
@@ -965,14 +976,20 @@
         "calculate": "Math expressions",
         "datetime": "Date & time",
         "web_search": "Web search",
-        "read_url": "Read web page"
+        "read_url": "Read web page",
+        "list_notes": "List vault notes",
+        "read_note": "Read vault note",
+        "search_vault": "Search vault"
       },
       "talentDescriptions": {
         "render_html": "Render HTML documents inline in chat",
         "calculate": "Evaluate mathematical expressions",
         "datetime": "Get the current date and time",
         "web_search": "Search the internet for current information (requires API key in Settings)",
-        "read_url": "Read the full content of a web page (requires API key in Settings)"
+        "read_url": "Read the full content of a web page (requires API key in Settings)",
+        "list_notes": "List markdown notes in the connected Obsidian vault",
+        "read_note": "Read one note from the connected Obsidian vault",
+        "search_vault": "Search titles, text, tags, and frontmatter in the vault"
       },
       "greeting": {
         "sectionLabel": "Greeting",

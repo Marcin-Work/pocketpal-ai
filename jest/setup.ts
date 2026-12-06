@@ -70,6 +70,7 @@ import {
 import {mockSearchProviderStore} from '../__mocks__/stores/searchProviderStore';
 import {mockPurchaseStore} from '../__mocks__/stores/purchaseStore';
 import {mockLocalApiServerStore} from '../__mocks__/stores/localApiServerStore';
+import {mockVaultStore} from '../__mocks__/stores/vaultStore';
 
 jest.mock('@react-native-clipboard/clipboard', () => mockClipboard);
 
@@ -78,6 +79,17 @@ jest.mock('react-native/Libraries/EventEmitter/NativeEventEmitter');
 // The automocked emitter hands back no subscription, so a component that
 // removes its Keyboard listener on unmount would throw.
 require('react-native').Keyboard.addListener = () => ({remove: () => {}});
+
+jest.mock('../src/specs/NativeVaultAccess', () => ({
+  __esModule: true,
+  default: {
+    pickFolder: jest.fn(),
+    resolveBookmark: jest.fn(),
+    stopAccess: jest.fn(),
+    listDir: jest.fn(),
+    readFile: jest.fn(),
+  },
+}));
 
 jest.mock('../src/specs/NativeNavigationBar', () => ({
   __esModule: true,
@@ -148,6 +160,7 @@ jest.mock('../src/store', () => {
     searchProviderStore: mockSearchProviderStore,
     purchaseStore: mockPurchaseStore,
     localApiServerStore: mockLocalApiServerStore,
+    vaultStore: mockVaultStore,
     isValidLocalApiPort,
     defaultCompletionSettings: mockDefaultCompletionSettings,
     NEW_SESSION_TITLE: 'New Session',
