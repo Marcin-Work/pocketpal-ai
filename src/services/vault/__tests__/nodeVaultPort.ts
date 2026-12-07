@@ -7,6 +7,7 @@ import type {VaultDirEntry, VaultPort, VaultRead} from '../types';
 const assertNoSymlinkComponent = async (
   root: string,
   absolutePath: string,
+  allowMissing = false,
 ): Promise<void> => {
   const rootNorm = path.resolve(root);
   const abs = path.resolve(absolutePath);
@@ -28,6 +29,9 @@ const assertNoSymlinkComponent = async (
       stat = await fs.promises.lstat(current);
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code;
+      if (code === 'ENOENT' && allowMissing) {
+        return;
+      }
       if (code === 'ENOENT') {
         throw new VaultIoError('not_found', 'missing');
       }
@@ -100,6 +104,23 @@ export function createNodeVaultPort(root: string): VaultPort {
       } finally {
         await handle.close();
       }
+    },
+    async writeAtomic(absoluteFile: string, text: string): Promise<void> {
+      await assertNoSymlinkComponent(root, absoluteFile, true);
+      await fs.promises.mkdir(path.dirname(absoluteFile), {recursive: true});
+      const temporary = `${absoluteFile}.pocketpal-tmp`;
+      await fs.promises.writeFile(temporary, text, 'utf8');
+      await fs.promises.rename(temporary, absoluteFile);
+    },
+    async removeFile(absoluteFile: string): Promise<void> {
+      await assertNoSymlinkComponent(root, absoluteFile);
+      await fs.promises.unlink(absoluteFile);
+    },
+    async rename(fromAbsolute: string, toAbsolute: string): Promise<void> {
+      await assertNoSymlinkComponent(root, fromAbsolute);
+      await assertNoSymlinkComponent(root, toAbsolute, true);
+      await fs.promises.mkdir(path.dirname(toAbsolute), {recursive: true});
+      await fs.promises.rename(fromAbsolute, toAbsolute);
     },
   };
 }

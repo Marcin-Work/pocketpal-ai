@@ -8,6 +8,17 @@ import {
   ReadNoteEngine,
   SearchVaultEngine,
 } from './vaultEngines';
+import {
+  CaptureToDailyEngine,
+  CreateNoteEngine,
+  DeleteNoteEngine,
+  EditNoteEngine,
+  MoveNoteEngine,
+  OpenDailyNoteEngine,
+  UndoLastChangeEngine,
+  UpdateFrontmatterEngine,
+  UpdateTaskEngine,
+} from './vaultWriteEngines';
 import {talentRegistry} from './TalentRegistry';
 import type {SearchAccess} from './searchAccess';
 import type {ToolDefinition, SystemPromptContext} from './types';
@@ -75,6 +86,15 @@ export function registerDefaultTalents(): void {
   talentRegistry.register(new ListNotesEngine());
   talentRegistry.register(new ReadNoteEngine());
   talentRegistry.register(new SearchVaultEngine());
+  talentRegistry.register(new CreateNoteEngine());
+  talentRegistry.register(new EditNoteEngine());
+  talentRegistry.register(new MoveNoteEngine());
+  talentRegistry.register(new UpdateFrontmatterEngine());
+  talentRegistry.register(new UpdateTaskEngine());
+  talentRegistry.register(new OpenDailyNoteEngine());
+  talentRegistry.register(new CaptureToDailyEngine());
+  talentRegistry.register(new DeleteNoteEngine());
+  talentRegistry.register(new UndoLastChangeEngine());
   registered = true;
 }
 

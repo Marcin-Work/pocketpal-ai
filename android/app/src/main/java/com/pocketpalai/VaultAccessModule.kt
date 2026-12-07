@@ -32,4 +32,20 @@ class VaultAccessModule(reactContext: ReactApplicationContext) :
   override fun readFile(path: String, maxBytes: Double, promise: Promise) {
     promise.reject("unsupported", "Choosing a vault folder is available on iOS.")
   }
+
+  override fun writeFile(path: String, contents: String, promise: Promise) {
+    promise.reject("unsupported", "Choosing a vault folder is available on iOS.")
+  }
+
+  override fun removeFile(path: String, promise: Promise) {
+    promise.reject("unsupported", "Choosing a vault folder is available on iOS.")
+  }
+
+  override fun makeDir(path: String, promise: Promise) {
+    promise.reject("unsupported", "Choosing a vault folder is available on iOS.")
+  }
+
+  override fun renamePath(from: String, to: String, promise: Promise) {
+    promise.reject("unsupported", "Choosing a vault folder is available on iOS.")
+  }
 }

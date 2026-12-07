@@ -88,6 +88,10 @@ jest.mock('../src/specs/NativeVaultAccess', () => ({
     stopAccess: jest.fn(),
     listDir: jest.fn(),
     readFile: jest.fn(),
+    writeFile: jest.fn(),
+    removeFile: jest.fn(),
+    makeDir: jest.fn(),
+    renamePath: jest.fn(),
   },
 }));
 

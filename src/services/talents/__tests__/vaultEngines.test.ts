@@ -60,7 +60,7 @@ describe('vault talent engines', () => {
     expect(all[0]).toContain('list_notes');
     expect(all[0]).toContain('read_note');
     expect(all[0]).toContain('search_vault');
-    expect(all[0]).toContain('read-only');
+    expect(all[0]).toContain('offline');
 
     const searchOnly = collectSystemPromptFragments(['search_vault'], ctx);
     expect(searchOnly).toHaveLength(1);

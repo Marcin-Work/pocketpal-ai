@@ -6,6 +6,8 @@ import NativeVaultAccess from '../specs/NativeVaultAccess';
 import {createNativeVaultPort} from '../services/vault/nativePort';
 import {createRnfsIndexStore} from '../services/vault/rnfsIndexStore';
 import {enqueueIndexOp, setVaultSession} from '../services/vault/vaultSession';
+import {createRnfsUndoJournal} from '../services/vault/writes/rnfsJournal';
+import {setUndoJournal} from '../services/vault/writes/previewStore';
 import {vaultKeyFromBookmark} from '../services/vault/vaultKey';
 import type {IndexStore} from '../services/vault/types';
 
@@ -54,6 +56,7 @@ class VaultStore {
       port: false,
       generation: false,
     });
+    setUndoJournal(createRnfsUndoJournal());
     this.publishSession();
   }
 

@@ -1,6 +1,7 @@
 import React, {useContext} from 'react';
 
 import {observer} from 'mobx-react-lite';
+import {Alert} from 'react-native';
 import {Button, Card, Text} from 'react-native-paper';
 
 import {useTheme} from '../../hooks';
@@ -8,6 +9,7 @@ import {t} from '../../locales';
 import {vaultStore} from '../../store';
 import type {VaultConnectionStatus} from '../../store/VaultStore';
 import {L10nContext} from '../../utils';
+import {undoLastNow} from '../../services/vault/writes/previewStore';
 
 import {createStyles} from './styles';
 
@@ -71,6 +73,28 @@ export const VaultCard: React.FC = observer(() => {
             }}
             testID="vault-choose-folder">
             {status === 'disconnected' ? copy.connect : copy.pickAgain}
+          </Button>
+        ) : null}
+        {status === 'connected' ? (
+          <Button
+            mode="text"
+            testID="vault-undo-last"
+            onPress={() => {
+              Alert.alert(
+                'Undo the last vault change?',
+                'This restores the previous text from the copy kept outside the vault.',
+                [
+                  {text: 'Cancel', style: 'cancel'},
+                  {
+                    text: 'Undo',
+                    onPress: () => {
+                      undoLastNow().catch(() => {});
+                    },
+                  },
+                ],
+              );
+            }}>
+            Undo last change
           </Button>
         ) : null}
         {status === 'connected' || status === 'lapsed' ? (

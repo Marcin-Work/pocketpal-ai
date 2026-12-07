@@ -17,6 +17,9 @@ export interface VaultRead {
 export interface VaultPort {
   list(absoluteDir: string): Promise<VaultDirEntry[]>;
   readText(absoluteFile: string, maxBytes: number): Promise<VaultRead>;
+  writeAtomic?(absoluteFile: string, text: string): Promise<void>;
+  removeFile?(absoluteFile: string): Promise<void>;
+  rename?(fromAbsolute: string, toAbsolute: string): Promise<void>;
 }
 
 export type VaultIoCode = 'lapsed' | 'escape' | 'not_found' | 'not_text' | 'io';

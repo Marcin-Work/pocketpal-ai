@@ -61,5 +61,26 @@ export function createNativeVaultPort(): VaultPort {
         throw mapVaultNativeError(error);
       }
     },
+    async writeAtomic(absoluteFile: string, text: string): Promise<void> {
+      try {
+        await NativeVaultAccess.writeFile(absoluteFile, text);
+      } catch (error) {
+        throw mapVaultNativeError(error);
+      }
+    },
+    async removeFile(absoluteFile: string): Promise<void> {
+      try {
+        await NativeVaultAccess.removeFile(absoluteFile);
+      } catch (error) {
+        throw mapVaultNativeError(error);
+      }
+    },
+    async rename(fromAbsolute: string, toAbsolute: string): Promise<void> {
+      try {
+        await NativeVaultAccess.renamePath(fromAbsolute, toAbsolute);
+      } catch (error) {
+        throw mapVaultNativeError(error);
+      }
+    },
   };
 }

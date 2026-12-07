@@ -1,5 +1,9 @@
 import type {Pal} from '../../types/pal';
-import {VAULT_PAL_NAME, VAULT_SYSTEM_PROMPT} from './vaultPrompt';
+import {
+  VAULT_PAL_NAME,
+  VAULT_SYSTEM_PROMPT,
+  VAULT_WRITE_TALENTS,
+} from './vaultPrompt';
 
 export const VAULT_SEEDED_KEY = 'PalStore.builtin.Vault.seeded';
 
@@ -11,7 +15,7 @@ export function createVaultPalData(): Omit<
     type: 'local',
     name: VAULT_PAL_NAME,
     description:
-      'Reads your Obsidian vault on this phone. Offline and read-only. Works best with Qwen 3.5 4B Q4_K_M.',
+      'Reads and edits your Obsidian vault on this phone. Changes wait for you to tap Confirm. Works best with Qwen 3.5 4B Q4_K_M.',
     systemPrompt: VAULT_SYSTEM_PROMPT,
     isSystemPromptChanged: false,
     useAIPrompt: false,
@@ -25,6 +29,10 @@ export function createVaultPalData(): Omit<
         {name: 'list_notes', necessity: 'required'},
         {name: 'read_note', necessity: 'required'},
         {name: 'search_vault', necessity: 'required'},
+        ...VAULT_WRITE_TALENTS.map(name => ({
+          name,
+          necessity: 'required' as const,
+        })),
       ],
     },
     greeting: {
@@ -32,7 +40,7 @@ export function createVaultPalData(): Omit<
       suggestedPrompts: [
         'List the notes in this vault',
         'Search my notes for a checklist',
-        'What is this vault about?',
+        "Add a task to today's daily note",
       ],
     },
   };

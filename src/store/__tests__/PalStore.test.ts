@@ -308,18 +308,27 @@ describe('PalStore', () => {
       );
     });
 
-    it('seeds a read-only Vault pal with the vault tools', async () => {
+    it('seeds a Vault pal that can read and propose writes', async () => {
       await (palStore as any).initializeVaultPal();
       const vault = palStore.pals.find(p => p.name === 'Vault');
       expect(vault?.source).toBe('local');
       expect(vault?.capabilities?.tools).toBe(true);
       expect(vault?.pact?.talents.map(t => t.name).sort()).toEqual([
+        'capture_to_daily',
+        'create_note',
+        'delete_note',
+        'edit_note',
         'list_notes',
+        'move_note',
+        'open_daily_note',
         'read_note',
         'search_vault',
+        'undo_last_change',
+        'update_frontmatter',
+        'update_task',
       ]);
       expect(vault?.systemPrompt).toContain('offline');
-      expect(vault?.systemPrompt).toContain('cannot create');
+      expect(vault?.systemPrompt).toContain('Confirm');
       expect(vault?.systemPrompt).not.toContain('http');
     });
   });

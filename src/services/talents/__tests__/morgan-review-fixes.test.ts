@@ -32,7 +32,7 @@ describe('deriveToolSchemas strict-subset filtering', () => {
 
   it('returns all schemas when talentNames is undefined', () => {
     const schemas = deriveToolSchemas();
-    expect(schemas).toHaveLength(8);
+    expect(schemas).toHaveLength(17);
   });
 
   it('includes the internet-search talents in the full set', () => {

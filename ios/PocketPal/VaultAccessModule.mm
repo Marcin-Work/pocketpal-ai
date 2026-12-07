@@ -35,7 +35,9 @@ static BOOL IsInsideRoot(NSString *root, NSString *candidate) {
       if (part.length == 0 || [part isEqualToString:@"/"]) {
         continue;
       }
-      if ([part hasPrefix:@"."]) {
+      if ([part hasPrefix:@"."] &&
+          ![part isEqualToString:@".trash"] &&
+          ![part isEqualToString:@".obsidian"]) {
         return NO;
       }
     }
@@ -96,6 +98,38 @@ static BOOL HasSymlinkComponent(NSString *root, NSString *candidate) {
     if (IsSymlink(current)) {
       return YES;
     }
+  }
+  return NO;
+}
+
+static NSString *RelativePath(NSString *root, NSString *candidate) {
+  NSString *rootN = [root hasSuffix:@"/"] ? [root substringToIndex:root.length - 1] : root;
+  if ([candidate isEqualToString:rootN]) {
+    return @"";
+  }
+  NSString *prefix = [rootN stringByAppendingString:@"/"];
+  if (![candidate hasPrefix:prefix]) {
+    return @"";
+  }
+  return [candidate substringFromIndex:prefix.length];
+}
+
+static BOOL IsObsidianConfig(NSString *relative) {
+  return [relative isEqualToString:@".obsidian/daily-notes.json"] ||
+    [relative isEqualToString:@".obsidian/templates.json"];
+}
+
+static BOOL PathAllowed(NSString *root, NSString *path, NSString *mode) {
+  if (HasSymlinkComponent(root, path) || !IsInsideRoot(root, path)) {
+    return NO;
+  }
+  NSString *relative = RelativePath(root, path);
+  BOOL obsidian = [relative isEqualToString:@".obsidian"] || [relative hasPrefix:@".obsidian/"];
+  if (!obsidian) {
+    return YES;
+  }
+  if ([mode isEqualToString:@"read"]) {
+    return IsObsidianConfig(relative);
   }
   return NO;
 }
@@ -269,7 +303,7 @@ RCT_EXPORT_METHOD(listDir:(NSString *)path
     reject(@"lapsed", @"The vault folder is not open.", nil);
     return;
   }
-  if (HasSymlinkComponent(root, path) || !IsInsideRoot(root, path)) {
+  if (!PathAllowed(root, path, @"list")) {
     reject(@"escape", @"That path is outside the vault.", nil);
     return;
   }
@@ -332,7 +366,7 @@ RCT_EXPORT_METHOD(readFile:(NSString *)path
     reject(@"lapsed", @"The vault folder is not open.", nil);
     return;
   }
-  if (HasSymlinkComponent(root, path) || !IsInsideRoot(root, path)) {
+  if (!PathAllowed(root, path, @"read")) {
     reject(@"escape", @"That path is outside the vault.", nil);
     return;
   }
@@ -408,6 +442,109 @@ RCT_EXPORT_METHOD(readFile:(NSString *)path
 - (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller
 {
   [self finishReject:@"cancelled" message:@"The folder picker was cancelled."];
+}
+
+- (BOOL)guardWrite:(NSString *)path rejecter:(RCTPromiseRejectBlock)reject
+{
+  NSString *root = [self currentRoot];
+  if (root == nil) {
+    reject(@"lapsed", @"The vault folder is not open.", nil);
+    return NO;
+  }
+  if (!PathAllowed(root, path, @"write")) {
+    reject(@"escape", @"That path is outside the vault.", nil);
+    return NO;
+  }
+  return YES;
+}
+
+RCT_EXPORT_METHOD(writeFile:(NSString *)path
+                  contents:(NSString *)contents
+                  resolver:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject)
+{
+  if (![self guardWrite:path rejecter:reject]) {
+    return;
+  }
+  NSString *temporary = [path stringByAppendingString:@".pocketpal-tmp"];
+  NSError *error = nil;
+  BOOL wrote = [contents writeToFile:temporary atomically:YES encoding:NSUTF8StringEncoding error:&error];
+  if (!wrote) {
+    reject(@"io", @"The note could not be written.", nil);
+    return;
+  }
+  NSFileManager *files = [NSFileManager defaultManager];
+  [files createDirectoryAtPath:[path stringByDeletingLastPathComponent]
+   withIntermediateDirectories:YES
+                    attributes:nil
+                         error:nil];
+  if ([files fileExistsAtPath:path]) {
+    if (![files removeItemAtPath:path error:&error]) {
+      [files removeItemAtPath:temporary error:nil];
+      reject(@"io", @"The note could not be replaced.", nil);
+      return;
+    }
+  }
+  if (![files moveItemAtPath:temporary toPath:path error:&error]) {
+    reject(@"io", @"The note could not be written.", nil);
+    return;
+  }
+  resolve(@YES);
+}
+
+RCT_EXPORT_METHOD(removeFile:(NSString *)path
+                  resolver:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject)
+{
+  if (![self guardWrite:path rejecter:reject]) {
+    return;
+  }
+  NSError *error = nil;
+  if (![[NSFileManager defaultManager] removeItemAtPath:path error:&error]) {
+    reject(@"io", @"The note could not be removed.", nil);
+    return;
+  }
+  resolve(@YES);
+}
+
+RCT_EXPORT_METHOD(makeDir:(NSString *)path
+                  resolver:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject)
+{
+  if (![self guardWrite:path rejecter:reject]) {
+    return;
+  }
+  NSError *error = nil;
+  BOOL ok = [[NSFileManager defaultManager] createDirectoryAtPath:path
+                                    withIntermediateDirectories:YES
+                                                     attributes:nil
+                                                          error:&error];
+  if (!ok) {
+    reject(@"io", @"The folder could not be created.", nil);
+    return;
+  }
+  resolve(@YES);
+}
+
+RCT_EXPORT_METHOD(renamePath:(NSString *)from
+                  to:(NSString *)to
+                  resolver:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject)
+{
+  if (![self guardWrite:from rejecter:reject] || ![self guardWrite:to rejecter:reject]) {
+    return;
+  }
+  NSFileManager *files = [NSFileManager defaultManager];
+  [files createDirectoryAtPath:[to stringByDeletingLastPathComponent]
+   withIntermediateDirectories:YES
+                    attributes:nil
+                         error:nil];
+  NSError *error = nil;
+  if (![files moveItemAtPath:from toPath:to error:&error]) {
+    reject(@"io", @"The note could not be moved.", nil);
+    return;
+  }
+  resolve(@YES);
 }
 
 @end

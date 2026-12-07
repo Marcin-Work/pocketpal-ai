@@ -11,7 +11,22 @@ const ENCODED_DOT_OR_SLASH = /%(?:2e|2f|5c|00)/i;
  * Any `..`, absolute path, encoded slash, backslash, or dot segment is rejected.
  * `..` is rejected even when normalizing it would stay inside the vault.
  */
-export function confineRelativePath(input: string): ConfineResult {
+export interface ConfineOptions {
+  /** Allow a destination under `.trash/` (delete only). */
+  trash?: boolean;
+  /** Allow `.obsidian/daily-notes.json` and `.obsidian/templates.json` only. */
+  config?: boolean;
+}
+
+const CONFIG_FILES = new Set([
+  '.obsidian/daily-notes.json',
+  '.obsidian/templates.json',
+]);
+
+export function confineRelativePath(
+  input: string,
+  options?: ConfineOptions,
+): ConfineResult {
   if (typeof input !== 'string') {
     return {ok: false, reason: 'invalid'};
   }
@@ -51,11 +66,29 @@ export function confineRelativePath(input: string): ConfineResult {
       return {ok: false, reason: 'escape'};
     }
     if (segment.startsWith('.')) {
-      return {ok: false, reason: 'ignored'};
+      const trashOk = options?.trash === true && segment === '.trash';
+      const configOk = options?.config === true && segment === '.obsidian';
+      if (!trashOk && !configOk) {
+        return {ok: false, reason: 'ignored'};
+      }
     }
     kept.push(segment);
   }
-  return {ok: true, relativePath: kept.join('/')};
+  const relativePath = kept.join('/');
+  if (relativePath === '.obsidian' || relativePath.startsWith('.obsidian/')) {
+    if (!CONFIG_FILES.has(relativePath)) {
+      return {ok: false, reason: 'ignored'};
+    }
+  }
+  if (relativePath === '.trash' || relativePath.startsWith('.trash/')) {
+    if (options?.trash !== true) {
+      return {ok: false, reason: 'ignored'};
+    }
+    if (relativePath === '.trash' || relativePath.includes('/.')) {
+      return {ok: false, reason: 'ignored'};
+    }
+  }
+  return {ok: true, relativePath};
 }
 
 export function isListedName(name: string): boolean {
@@ -76,8 +109,9 @@ export function isMarkdownFile(name: string): boolean {
 export function joinVaultPath(
   root: string,
   relativeInput: string,
+  options?: ConfineOptions,
 ): string | null {
-  const confined = confineRelativePath(relativeInput);
+  const confined = confineRelativePath(relativeInput, options);
   if (!confined.ok) {
     return null;
   }

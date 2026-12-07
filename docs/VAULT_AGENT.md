@@ -2,7 +2,7 @@
 
 PocketPal can use the model already on the phone as an assistant for an Obsidian vault. The assistant reads the vault's Markdown files. It does not control the Obsidian app, and the vault tools do not make network calls.
 
-This is milestone 1: connect a vault and give the model read-only tools. Later milestones add edits, organizing, and tasks.
+The model can read the vault and propose changes. A change is saved only after you tap Confirm. An undo copy of the previous text is kept outside the vault.
 
 The phone this is aimed at is an iPhone 17 Pro Max. The vault lives under On My iPhone, then Obsidian, then the vault's own folder, synced from a Mac by Möbius Sync or Self-hosted LiveSync. Do not put the vault in iCloud, Google Drive, or OneDrive.
 
@@ -19,6 +19,15 @@ The vault does not add a second loop. It registers three talents:
 | `list_notes` | Markdown paths in a folder. Optional text filter on the path. |
 | `read_note` | One note, cited by path. Long notes are cut off. |
 | `search_vault` | Best matches across titles, bodies, tags, and frontmatter, each cited by path. |
+| `create_note` | Propose a new note, optionally from a template. |
+| `edit_note` | Propose append, prepend, a heading edit, or find/replace. |
+| `move_note` | Propose a move or rename. Links are updated in code. |
+| `update_frontmatter` | Propose a property or tag change. |
+| `update_task` | Propose a checkbox change, including an Obsidian Tasks due date. |
+| `open_daily_note` | Open or propose a daily note from `.obsidian/daily-notes.json`. |
+| `capture_to_daily` | Propose a line on the daily note. |
+| `delete_note` | Propose moving a note or folder into `.trash`. |
+| `undo_last_change` | Propose restoring the last confirmed change. |
 
 The built-in **Vault** pal turns those tools on and sets the system prompt. You can also enable the same talents on another pal.
 
@@ -51,10 +60,7 @@ The agent still has PocketPal's existing limit of a few tool calls per reply. As
 
 | | What it adds |
 | --- | --- |
-| M1 (this change) | Pick the vault, keep access, read-only tools, Vault pal. |
-| M2 | `create_note` and `edit_note` as section or patch edits, with a before/after preview, tap to confirm, and an undo journal stored outside the vault. |
-| M3 | Move and rename, including wikilink updates, plus tags and frontmatter. |
-| M4 | Checkboxes and Obsidian Tasks syntax. Daily notes follow the vault's `.obsidian/daily-notes.json` and template. M1 ignores that folder on purpose. |
+| M1–M4 (this change) | Connect the vault, read it, and propose creates, edits, moves, tags, tasks, daily notes, and trash. Every write waits for Confirm. Undo lives outside the vault. |
 | M5 | Polish. |
 
 ## Try it on a phone
@@ -82,7 +88,11 @@ A **gitleaks** job scans the repository for secrets. CocoaPods checksums and one
 
 ## Known limits
 
-- Read-only. The model cannot create, edit, move, or delete notes yet.
+- Writes wait for Confirm. The model cannot change a file by itself.
+- Delete moves a note into `.trash`. It does not erase it.
+- If a note changes on disk after it was read (for example a sync), the confirm is refused and nothing is written.
+- Daily note names support YYYY, YY, MM, DD, M, and D. Other date tokens are left as written.
+- Undo keeps the last 20 confirmed changes in the app's files, not in the vault.
 - It cannot click around inside the Obsidian app. It only sees the folder you picked.
 - iPhone only for the folder picker.
 - Dot folders, including `.obsidian` and `.trash`, are hidden from listing and cannot be read by path.

@@ -28,6 +28,10 @@ export interface Spec extends TurboModule {
   stopAccess(): void;
   listDir(path: string): Promise<VaultDirEntry[]>;
   readFile(path: string, maxBytes: number): Promise<VaultFileText>;
+  writeFile(path: string, contents: string): Promise<boolean>;
+  removeFile(path: string): Promise<boolean>;
+  makeDir(path: string): Promise<boolean>;
+  renamePath(from: string, to: string): Promise<boolean>;
 }
 
 export default TurboModuleRegistry.getEnforcing<Spec>('VaultAccess');

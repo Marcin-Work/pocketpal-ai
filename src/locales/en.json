@@ -979,7 +979,16 @@
         "read_url": "Read web page",
         "list_notes": "List vault notes",
         "read_note": "Read vault note",
-        "search_vault": "Search vault"
+        "search_vault": "Search vault",
+        "create_note": "Create note",
+        "edit_note": "Edit note",
+        "move_note": "Move or rename",
+        "update_frontmatter": "Edit properties",
+        "update_task": "Edit task",
+        "open_daily_note": "Daily note",
+        "capture_to_daily": "Capture to daily note",
+        "delete_note": "Move to trash",
+        "undo_last_change": "Undo last change"
       },
       "talentDescriptions": {
         "render_html": "Render HTML documents inline in chat",
@@ -989,7 +998,16 @@
         "read_url": "Read the full content of a web page (requires API key in Settings)",
         "list_notes": "List markdown notes in the connected Obsidian vault",
         "read_note": "Read one note from the connected Obsidian vault",
-        "search_vault": "Search titles, text, tags, and frontmatter in the vault"
+        "search_vault": "Search titles, text, tags, and frontmatter in the vault",
+        "create_note": "Propose a new note. You confirm before it is saved.",
+        "edit_note": "Propose a section or text edit. You confirm before it is saved.",
+        "move_note": "Propose a move or rename, and update links. You confirm before it is saved.",
+        "update_frontmatter": "Propose a frontmatter or tag change. You confirm before it is saved.",
+        "update_task": "Propose a checkbox or due-date change. You confirm before it is saved.",
+        "open_daily_note": "Open or propose today's daily note from the vault's daily note settings.",
+        "capture_to_daily": "Propose adding a line to the daily note. You confirm before it is saved.",
+        "delete_note": "Propose moving a note to the vault trash. You confirm before it is moved.",
+        "undo_last_change": "Propose undoing the last confirmed vault change."
       },
       "greeting": {
         "sectionLabel": "Greeting",
