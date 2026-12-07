@@ -20,7 +20,13 @@ import {
   GestureHandlerRootView,
 } from 'react-native-gesture-handler';
 
-import {asrStore, purchaseStore, ttsStore, uiStore} from './src/store';
+import {
+  asrStore,
+  purchaseStore,
+  ttsStore,
+  uiStore,
+  vaultStore,
+} from './src/store';
 import {useTheme} from './src/hooks';
 import {useDeepLinking} from './src/hooks/useDeepLinking';
 import {useNavigationBarAppearance} from './src/hooks/useNavigationBarAppearance';
@@ -118,6 +124,9 @@ const App = observer(() => {
     });
     asrStore.init().catch(() => {
       // init() swallows its own errors; catch to satisfy no-floating-promises.
+    });
+    vaultStore.hydrate().catch(() => {
+      // hydrate records a lapsed or disconnected vault; it does not throw.
     });
   }, []);
 

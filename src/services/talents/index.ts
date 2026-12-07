@@ -3,6 +3,22 @@ import {CalculateEngine} from './CalculateEngine';
 import {DatetimeEngine} from './DatetimeEngine';
 import {WebSearchEngine} from './WebSearchEngine';
 import {ReadUrlEngine} from './ReadUrlEngine';
+import {
+  ListNotesEngine,
+  ReadNoteEngine,
+  SearchVaultEngine,
+} from './vaultEngines';
+import {
+  CaptureToDailyEngine,
+  CreateNoteEngine,
+  DeleteNoteEngine,
+  EditNoteEngine,
+  MoveNoteEngine,
+  OpenDailyNoteEngine,
+  UndoLastChangeEngine,
+  UpdateFrontmatterEngine,
+  UpdateTaskEngine,
+} from './vaultWriteEngines';
 import {talentRegistry} from './TalentRegistry';
 import type {SearchAccess} from './searchAccess';
 import type {ToolDefinition, SystemPromptContext} from './types';
@@ -17,6 +33,11 @@ export {CalculateEngine} from './CalculateEngine';
 export {DatetimeEngine} from './DatetimeEngine';
 export {WebSearchEngine} from './WebSearchEngine';
 export {ReadUrlEngine} from './ReadUrlEngine';
+export {
+  ListNotesEngine,
+  ReadNoteEngine,
+  SearchVaultEngine,
+} from './vaultEngines';
 export type {SearchAccess} from './searchAccess';
 // Deliberately narrow: the raw allowlist writers stay module-internal so all
 // writes happen inside services/talents (seed at run start, WebSearchEngine
@@ -62,6 +83,18 @@ export function registerDefaultTalents(): void {
   const searchAccess = createSearchAccess();
   talentRegistry.register(new WebSearchEngine(searchAccess));
   talentRegistry.register(new ReadUrlEngine(searchAccess));
+  talentRegistry.register(new ListNotesEngine());
+  talentRegistry.register(new ReadNoteEngine());
+  talentRegistry.register(new SearchVaultEngine());
+  talentRegistry.register(new CreateNoteEngine());
+  talentRegistry.register(new EditNoteEngine());
+  talentRegistry.register(new MoveNoteEngine());
+  talentRegistry.register(new UpdateFrontmatterEngine());
+  talentRegistry.register(new UpdateTaskEngine());
+  talentRegistry.register(new OpenDailyNoteEngine());
+  talentRegistry.register(new CaptureToDailyEngine());
+  talentRegistry.register(new DeleteNoteEngine());
+  talentRegistry.register(new UndoLastChangeEngine());
   registered = true;
 }
 

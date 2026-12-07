@@ -293,9 +293,50 @@ describe('PalStore', () => {
     });
   });
 
+  describe('Vault seeding', () => {
+    beforeEach(() => {
+      runInAction(() => {
+        palStore.pals = [];
+      });
+      (palRepository.createPal as jest.Mock).mockImplementation(
+        async (palData: any) => ({
+          ...palData,
+          id: 'vault-id',
+          created_at: '2026-12-06T00:00:00Z',
+          updated_at: '2026-12-06T00:00:00Z',
+        }),
+      );
+    });
+
+    it('seeds a Vault pal that can read and propose writes', async () => {
+      await (palStore as any).initializeVaultPal();
+      const vault = palStore.pals.find(p => p.name === 'Vault');
+      expect(vault?.source).toBe('local');
+      expect(vault?.capabilities?.tools).toBe(true);
+      expect(vault?.pact?.talents.map(t => t.name).sort()).toEqual([
+        'capture_to_daily',
+        'create_note',
+        'delete_note',
+        'edit_note',
+        'list_notes',
+        'move_note',
+        'open_daily_note',
+        'read_note',
+        'search_vault',
+        'undo_last_change',
+        'update_frontmatter',
+        'update_task',
+      ]);
+      expect(vault?.systemPrompt).toContain('offline');
+      expect(vault?.systemPrompt).toContain('Confirm');
+      expect(vault?.systemPrompt).not.toContain('http');
+    });
+  });
+
   describe.each([
     ['Lookie', 'initializeLookiePal'],
     ['Pip', 'initializePipPal'],
+    ['Vault', 'initializeVaultPal'],
   ])('%s seed persistence', (name, initializer) => {
     const seed = () => (palStore as any)[initializer]();
 

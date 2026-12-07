@@ -1,0 +1,13 @@
+title = "PocketPal secret scan"
+
+[extend]
+useDefault = true
+
+# CocoaPods checksums and a GGUF tensor-name fixture trip generic-api-key.
+# These are not credentials. Paths are matched as regular expressions.
+[allowlist]
+description = "Checksums and tensor-name fixtures"
+paths = [
+  '''ios/Podfile\.lock''',
+  '''src/utils/__tests__/ggufHeader\.test\.ts''',
+]

@@ -142,14 +142,26 @@ describe('PACT cleanup: deriveToolSchemas()', () => {
     expect(talentRegistry.getAll()).toHaveLength(0);
 
     const schemas = deriveToolSchemas();
-    expect(schemas).toHaveLength(5);
+    expect(schemas).toHaveLength(17);
 
     const names = schemas.map(s => s.function.name).sort();
     expect(names).toEqual([
       'calculate',
+      'capture_to_daily',
+      'create_note',
       'datetime',
+      'delete_note',
+      'edit_note',
+      'list_notes',
+      'move_note',
+      'open_daily_note',
+      'read_note',
       'read_url',
       'render_html',
+      'search_vault',
+      'undo_last_change',
+      'update_frontmatter',
+      'update_task',
       'web_search',
     ]);
   });
@@ -175,7 +187,7 @@ describe('PACT cleanup: deriveToolSchemas()', () => {
       tool_choice: 'auto' as const,
       jinja: true,
     };
-    expect(completionSettings.tools).toHaveLength(5);
+    expect(completionSettings.tools).toHaveLength(17);
     expect(completionSettings.tools[0].type).toBe('function');
   });
 });
